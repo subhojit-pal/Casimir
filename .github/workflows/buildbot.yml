@@ -1,0 +1,39 @@
+name: Buildbot
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+
+jobs:
+  buildbot:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Fortran toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gfortran cmake make
+
+      - name: Show toolchain
+        run: |
+          gfortran --version
+          cmake --version
+          make --version
+
+      - name: Run buildbot pipeline
+        run: make buildbot
+
+      - name: Install executable
+        run: make install
+
+      - name: Upload smoke log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: smoke-log
+          path: build/smoke.out
