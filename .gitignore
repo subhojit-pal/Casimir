@@ -1,0 +1,7 @@
+build/
+casimir_solver
+*.mod
+*.o
+*.out
+*.tmp
+.DS_Store
