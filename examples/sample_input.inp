@@ -1,0 +1,14 @@
+# Octopus-style input for the Casimir anisotropic-plate solver
+
+DielectricTable = "sample_dielectrics.dat"
+TemperatureK = 300.0
+SeparationM = 8.0e-9
+Plate1TwistDeg = 0.0
+Plate2TwistDeg = 30.0
+MuFluid = 1.0
+MuPlate1 = 1.0
+MuPlate2 = 1.0
+KMaxFactor = 24.0
+KSteps = 240
+DeltaAM = 2.0e-11
+DeltaPhiDeg = 0.25

@@ -1,7 +1,12 @@
+bin/
 build/
+casimir
 casimir_solver
 *.mod
 *.o
 *.out
 *.tmp
 .DS_Store
+CMakeCache.txt
+CMakeFiles/
+cmake_install.cmake

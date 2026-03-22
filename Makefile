@@ -1,32 +1,26 @@
-FC = gfortran
-FFLAGS ?= -std=f2018 -O2 -Wall -Wextra -pedantic
+BUILD_DIR = build
 
-SRC = \
-	src/constants.f90 \
-	src/io_config.f90 \
-	src/dielectric_table.f90 \
-	src/linear_algebra.f90 \
-	src/casimir_model.f90
+all:
+	@cmake -S . -B $(BUILD_DIR)
+	@cmake --build $(BUILD_DIR)
+	@printf '\nCasimir is built in the folder: %s\n' "$(CURDIR)"
+	@printf 'Executable: %s/casimir\n' "$(CURDIR)"
 
-APP = app/casimir_cli.f90
-BIN = casimir_solver
+install: all
+	@cmake --install $(BUILD_DIR)
+	@printf '\nCasimir is installed in the folder: %s/bin\n' "$(CURDIR)"
+	@printf 'Executable: %s/bin/casimir\n' "$(CURDIR)"
 
-all: $(BIN)
+run-example: all
+	./casimir examples/sample_input.inp
 
-$(BIN): $(SRC) $(APP)
-	@mkdir -p build
-	$(FC) $(FFLAGS) -Jbuild -o $@ $(SRC) $(APP)
-
-run-example: $(BIN)
-	./$(BIN) examples/sample_input.nml
-
-test: $(BIN)
-	./$(BIN) examples/sample_input.nml > build/smoke.out
-	@if grep -qi "nan" build/smoke.out; then echo "Smoke test failed: NaN detected"; cat build/smoke.out; exit 1; fi
+test: all
+	./casimir examples/sample_input.inp > $(BUILD_DIR)/smoke.out
+	@if grep -qi "nan" $(BUILD_DIR)/smoke.out; then echo "Smoke test failed: NaN detected"; cat $(BUILD_DIR)/smoke.out; exit 1; fi
 	@echo "Smoke test passed"
-	@cat build/smoke.out
+	@cat $(BUILD_DIR)/smoke.out
 
 clean:
-	rm -rf build *.mod $(BIN)
+	rm -rf $(BUILD_DIR) bin casimir casimir_solver *.mod CMakeCache.txt cmake_install.cmake
 
-.PHONY: all run-example test clean
+.PHONY: all install run-example test clean
