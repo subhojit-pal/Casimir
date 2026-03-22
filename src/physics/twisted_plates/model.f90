@@ -1,43 +1,51 @@
-module casimir_model
-  use constants, only : dp, c0, kb, iunit
-  use dielectric_table, only : dielectric_dataset
-  use io_config, only : simulation_config
-  use linear_algebra, only : solve_4x4, det2
+module casimir_physics_twisted_plates
+  use casimir_core_constants, only : dp, c0, kb, pi, iunit
+  use casimir_base_observables, only : casimir_observables, set_free_energy_trace
+  use casimir_io_dielectric_table, only : dielectric_dataset
+  use casimir_io_config, only : simulation_config
+  use casimir_core_linear_algebra, only : solve_4x4, det2
+  use casimir_physics_common_support, only : even_step_count, central_difference
+  use casimir_base_messages_casimir
   implicit none
   private
 
-  type, public :: casimir_result
-    real(dp) :: free_energy_j_m2 = 0.0_dp
-    real(dp) :: force_n_m2 = 0.0_dp
-    real(dp) :: torque_j_m2_rad = 0.0_dp
-  end type casimir_result
-
-  public :: evaluate_case
+  public :: evaluate_twisted_plates
 
 contains
 
-  function evaluate_case(cfg, data) result(res)
+  function evaluate_twisted_plates(cfg, data) result(res)
     type(simulation_config), intent(in) :: cfg
     type(dielectric_dataset), intent(in) :: data
-    type(casimir_result) :: res
+    type(casimir_observables) :: res
 
     real(dp) :: phi1
     real(dp) :: phi2
     real(dp) :: da
     real(dp) :: dphi
+    real(dp) :: a_forward
+    real(dp) :: a_backward
+    real(dp), allocatable :: contributions(:)
 
     phi1 = cfg%plate1_twist_rad()
     phi2 = cfg%plate2_twist_rad()
     da = cfg%delta_a_m
     dphi = cfg%delta_phi_rad()
+    a_forward = cfg%separation_m + da
+    a_backward = max(0.2_dp * cfg%separation_m, cfg%separation_m - da)
 
-    res%free_energy_j_m2 = free_energy_density(cfg%separation_m, phi1, phi2, cfg, data)
-    res%force_n_m2 = -(free_energy_density(cfg%separation_m + da, phi1, phi2, cfg, data) - &
-      free_energy_density(max(0.2_dp * cfg%separation_m, cfg%separation_m - da), phi1, phi2, cfg, data)) / &
-      ((cfg%separation_m + da) - max(0.2_dp * cfg%separation_m, cfg%separation_m - da))
-    res%torque_j_m2_rad = -(free_energy_density(cfg%separation_m, phi1, phi2 + dphi, cfg, data) - &
-      free_energy_density(cfg%separation_m, phi1, phi2 - dphi, cfg, data)) / (2.0_dp * dphi)
-  end function evaluate_case
+    allocate(contributions(data%nfreq))
+    call accumulate_free_energy_density(cfg%separation_m, phi1, phi2, cfg, data, res%free_energy_j_m2, contributions)
+    call set_free_energy_trace(res%free_energy_terms, data%xi, contributions)
+
+    res%force_n_m2 = -central_difference( &
+      free_energy_density(a_forward, phi1, phi2, cfg, data), &
+      free_energy_density(a_backward, phi1, phi2, cfg, data), &
+      a_forward - a_backward)
+    res%torque_j_m2_rad = -central_difference( &
+      free_energy_density(cfg%separation_m, phi1, phi2 + dphi, cfg, data), &
+      free_energy_density(cfg%separation_m, phi1, phi2 - dphi, cfg, data), &
+      2.0_dp * dphi)
+  end function evaluate_twisted_plates
 
   function free_energy_density(a, phi1, phi2, cfg, data) result(free_energy)
     real(dp), intent(in) :: a
@@ -47,16 +55,31 @@ contains
     type(dielectric_dataset), intent(in) :: data
     real(dp) :: free_energy
 
+    call accumulate_free_energy_density(a, phi1, phi2, cfg, data, free_energy)
+  end function free_energy_density
+
+  subroutine accumulate_free_energy_density(a, phi1, phi2, cfg, data, free_energy, contributions)
+    real(dp), intent(in) :: a
+    real(dp), intent(in) :: phi1
+    real(dp), intent(in) :: phi2
+    type(simulation_config), intent(in) :: cfg
+    type(dielectric_dataset), intent(in) :: data
+    real(dp), intent(out) :: free_energy
+    real(dp), intent(out), optional :: contributions(:)
     integer :: n
-    real(dp) :: weight
+    real(dp) :: term
+
+    if (present(contributions)) then
+      if (size(contributions) /= data%nfreq) error stop 'Twisted-plate free-energy trace has inconsistent size.'
+    end if
 
     free_energy = 0.0_dp
     do n = 1, data%nfreq
-      weight = 1.0_dp
-      free_energy = free_energy + weight * k_integral(n, a, phi1, phi2, cfg, data)
+      term = kb * cfg%temperature_k * k_integral(n, a, phi1, phi2, cfg, data) / (2.0_dp * pi)
+      free_energy = free_energy + term
+      if (present(contributions)) contributions(n) = term
     end do
-    free_energy = kb * cfg%temperature_k * free_energy / (2.0_dp * acos(-1.0_dp))
-  end function free_energy_density
+  end subroutine accumulate_free_energy_density
 
   function k_integral(idx, a, phi1, phi2, cfg, data) result(value)
     integer, intent(in) :: idx
@@ -74,7 +97,7 @@ contains
     real(dp) :: k
     real(dp) :: coeff
 
-    nsteps = cfg%k_steps + mod(cfg%k_steps, 2)
+    nsteps = even_step_count(cfg%k_steps)
     kmax = cfg%k_max_factor / max(a, tiny(1.0_dp))
     h = kmax / real(nsteps, dp)
 
@@ -109,6 +132,9 @@ contains
     real(dp) :: epsf
     real(dp) :: kappa_f
     real(dp) :: attenuation
+    real(dp) :: mu_f
+    real(dp) :: mu_1
+    real(dp) :: mu_2
 
     if (kpar <= tiny(1.0_dp)) then
       val = 0.0_dp
@@ -117,12 +143,15 @@ contains
 
     xi = data%xi(idx)
     epsf = data%eps_fluid(idx)
-    kappa_f = sqrt((xi * xi / (c0 * c0)) * epsf * cfg%mu_fluid + kpar * kpar)
+    mu_f = cfg%effective_mu_fluid()
+    mu_1 = cfg%effective_mu_plate1()
+    mu_2 = cfg%effective_mu_plate2()
+    kappa_f = sqrt((xi * xi / (c0 * c0)) * epsf * mu_f + kpar * kpar)
 
     r1 = reflection_matrix(kpar, xi, epsf, data%eps1_par(idx), data%eps1_perp(idx), &
-      cfg%mu_fluid, cfg%mu_plate1, phi1)
+      mu_f, mu_1, phi1)
     r2 = reflection_matrix(kpar, xi, epsf, data%eps2_par(idx), data%eps2_perp(idx), &
-      cfg%mu_fluid, cfg%mu_plate2, phi2)
+      mu_f, mu_2, phi2)
 
     attenuation = exp(-2.0_dp * a * kappa_f)
     dmat = identity2() - matmul(r1, attenuation * r2)
@@ -297,7 +326,7 @@ contains
     end if
 
     call solve_4x4(m, rhs, x, info)
-    if (info /= 0) error stop "Reflection system became singular."
+    if (info /= 0) error stop 'Reflection system became singular.'
     rcol(1) = x(1)
     rcol(2) = x(2)
   end function solve_reflection
@@ -364,4 +393,4 @@ contains
     rmat(2, 2) = (exx * q_fluid / epsf - kz_tm) / (exx * q_fluid / epsf + kz_tm)
   end function diagonal_reflection
 
-end module casimir_model
+end module casimir_physics_twisted_plates

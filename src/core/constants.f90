@@ -1,4 +1,4 @@
-module constants
+module casimir_core_constants
   use, intrinsic :: iso_fortran_env, only : real64
   implicit none
   private
@@ -9,4 +9,4 @@ module constants
   real(dp), parameter, public :: hbar = 1.054571817e-34_dp
   real(dp), parameter, public :: kb = 1.380649e-23_dp
   complex(dp), parameter, public :: iunit = (0.0_dp, 1.0_dp)
-end module constants
+end module casimir_core_constants

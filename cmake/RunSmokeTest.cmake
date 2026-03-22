@@ -19,9 +19,12 @@ if(NOT EXISTS "${input_file}")
 endif()
 
 message(STATUS "[buildbot] Stage 3/3 | smoke test")
+get_filename_component(run_directory "${output_file}" DIRECTORY)
+set(free_energy_file "${run_directory}/Energy/casimir_free_energy.dat")
+
 execute_process(
   COMMAND "${casimir_executable}" "${input_file}"
-  WORKING_DIRECTORY "${CMAKE_CURRENT_LIST_DIR}/.."
+  WORKING_DIRECTORY "${run_directory}"
   RESULT_VARIABLE run_status
   OUTPUT_VARIABLE run_output
   ERROR_VARIABLE run_error
@@ -46,5 +49,10 @@ foreach(required_token IN ITEMS "Physics model" "Free energy" "Pressure" "Torque
   endif()
 endforeach()
 
+if(NOT EXISTS "${free_energy_file}")
+  message(FATAL_ERROR "[buildbot] Smoke test did not create ${free_energy_file}")
+endif()
+
 message(STATUS "[buildbot] Smoke log   : ${output_file}")
+message(STATUS "[buildbot] Free energy : ${free_energy_file}")
 message(STATUS "[buildbot] Status      : PASS")

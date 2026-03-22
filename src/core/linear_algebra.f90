@@ -1,5 +1,5 @@
-module linear_algebra
-  use constants, only : dp
+module casimir_core_linear_algebra
+  use casimir_core_constants, only : dp
   implicit none
   private
 
@@ -75,4 +75,4 @@ contains
     det = a(1, 1) * a(2, 2) - a(1, 2) * a(2, 1)
   end function det2
 
-end module linear_algebra
+end module casimir_core_linear_algebra

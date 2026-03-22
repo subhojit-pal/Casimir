@@ -1,0 +1,15 @@
+# Octopus-style input for the Drude/plasma controversy model
+
+PhysicsModel = "drude_plasma"
+MagneticResponse = "disabled"
+DissipationModel = "drude"
+TemperatureK = 300.0
+EnergyDirectory = "Energy"
+SeparationM = 1.0e-7
+BackgroundEpsilon = 1.0
+PlasmaFrequencyRadS = 1.37e16
+RelaxationRateRadS = 5.32e13
+KMaxFactor = 24.0
+KSteps = 240
+MatsubaraTerms = 256
+DeltaAM = 2.0e-10

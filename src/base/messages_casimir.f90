@@ -1,58 +1,34 @@
-program casimir_cli
-  use constants, only : dp, pi
+module casimir_base_messages_casimir
   use, intrinsic :: iso_fortran_env, only : compiler_options, compiler_version
-  use io_config, only : simulation_config, read_config
-  use dielectric_table, only : dielectric_dataset, read_dielectric_dataset
-  use casimir_model, only : casimir_result, evaluate_case
+  use casimir_core_constants, only : dp, pi
+  use casimir_base_observables, only : casimir_observables
+  use casimir_base_build_features, only : casimir_feature_summary
+  use casimir_io_config, only : simulation_config
+  use casimir_io_dielectric_table, only : dielectric_dataset
   implicit none
+  private
 
-  type(simulation_config) :: cfg
-  type(dielectric_dataset) :: data
-  type(casimir_result) :: res
-  character(len=1024) :: config_path
-  character(len=1024) :: executable_path
-  logical :: exists
-  logical :: use_color
+  logical, parameter :: use_color = .true.
 
-  use_color = .true.
-
-  call get_command_argument(0, executable_path)
-  if (len_trim(executable_path) == 0) executable_path = 'casimir'
-
-  call get_command_argument(1, config_path)
-  if (len_trim(config_path) == 0) config_path = 'inp'
-
-  call print_banner(trim(executable_path), trim(config_path))
-
-  inquire(file=trim(config_path), exist=exists)
-  if (.not. exists) then
-    call print_field('ERROR', 'Input file not found: ' // trim(config_path), '')
-    call print_field('Usage', trim(executable_path) // ' [path/to/input.inp]', '')
-    call print_rule('=', '')
-    stop 1
-  end if
-
-  call read_config(trim(config_path), cfg)
-  call read_dielectric_dataset(cfg%dielectric_table, data)
-  res = evaluate_case(cfg, data)
-
-  call print_results(trim(config_path), cfg, data, res)
+  public :: print_casimir_banner, print_casimir_missing_input_error, print_casimir_results
 
 contains
 
-  subroutine print_banner(exe_path, input_path)
+  subroutine print_casimir_banner(exe_path, input_path)
     character(len=*), intent(in) :: exe_path
     character(len=*), intent(in) :: input_path
 
     write(*, '(a)') ''
     call print_rule('=', 'blue')
-    call print_line('  +----------------------------------------------------------------------+', 'blue')
-    call print_line('  |   CCCCC     A      SSSSS   IIIII   M   M   IIIII   RRRR      |', 'blue')
-    call print_line('  |  C         A A    S          I     MM MM     I     R   R     |', 'blue')
-    call print_line('  |  C        A   A    SSS       I     M M M     I     RRRR      |', 'blue')
-    call print_line('  |  C        AAAAA       S      I     M   M     I     R  R      |', 'blue')
-    call print_line('  |   CCCCC   A   A   SSSSS    IIIII   M   M   IIIII   R   R     |', 'blue')
-    call print_line('  +----------------------------------------------------------------------+', 'blue')
+    call print_line('  +--------------------------------------------------------------------+', 'blue')
+    call print_line('  |                                                                    |', 'blue')
+    call print_line('  |   CCCCC    AAAAA   SSSSS   IIIII   M   M   IIIII   RRRR           |', 'blue')
+    call print_line('  |  CC       A   A   SS         I    MM MM     I     R   R           |', 'blue')
+    call print_line('  |  CC       AAAAA    SSS       I    M M M     I     RRRR            |', 'blue')
+    call print_line('  |  CC       A   A      SS      I    M   M     I     R  R            |', 'blue')
+    call print_line('  |   CCCCC   A   A   SSSSS    IIIII  M   M   IIIII   R   R           |', 'blue')
+    call print_line('  |                                                                    |', 'blue')
+    call print_line('  +--------------------------------------------------------------------+', 'blue')
     call print_line('      General platform for Casimir interactions', 'blue')
     call print_line('      and fluctuation-driven physics models', 'blue')
     call print_rule('-', 'blue')
@@ -60,41 +36,80 @@ contains
     call print_field('Input file', input_path, '')
     call print_field('Compiler', trim(compiler_version()), '')
     call print_field('Options', trim(compiler_options()), '')
-    call print_field('README', 'README.md or ' // &
-      'https://github.com/subhojit-pal/Casimir#readme', '')
+    call print_field('README', 'README.md or https://github.com/subhojit-pal/Casimir#readme', '')
     call print_field('License', 'MIT License - see LICENSE', '')
     call print_field('License URL', 'https://github.com/subhojit-pal/Casimir/blob/main/LICENSE', '')
+    call print_field('Backends', casimir_feature_summary, '')
     call print_rule('=', 'blue')
     write(*, '(a)') ''
-  end subroutine print_banner
+  end subroutine print_casimir_banner
 
-  subroutine print_results(input_path, cfg, data, res)
+  subroutine print_casimir_missing_input_error(exe_path, input_path)
+    character(len=*), intent(in) :: exe_path
+    character(len=*), intent(in) :: input_path
+
+    call print_field('ERROR', 'Input file not found: ' // trim(input_path), '')
+    call print_field('Usage', trim(exe_path) // ' [path/to/input.inp]', '')
+    call print_rule('=', '')
+  end subroutine print_casimir_missing_input_error
+
+  subroutine print_casimir_results(input_path, cfg, res, data)
     character(len=*), intent(in) :: input_path
     type(simulation_config), intent(in) :: cfg
-    type(dielectric_dataset), intent(in) :: data
-    type(casimir_result), intent(in) :: res
+    type(casimir_observables), intent(in) :: res
+    type(dielectric_dataset), intent(in), optional :: data
 
     call print_rule('-', '')
     call print_line('  Numerical results', '')
     call print_rule('-', '')
+    call print_field('Physics model', trim(cfg%physics_model), '')
     call print_field('Input file', input_path, '')
-    call print_field('Dielectric', trim(cfg%dielectric_table), '')
+    call print_field('Energy dir', cfg%energy_directory_path(), '')
+    call print_field('Energy file', cfg%casimir_energy_file_path(), '')
+    call print_field('Magnetism', trim(cfg%magnetic_response), '')
     call print_fixed_field('Temperature', cfg%temperature_k, 'K', '')
     call print_scientific_field('Separation', cfg%separation_m, 'm', '')
-    call print_fixed_field('Plate 1 angle', cfg%plate1_twist_deg, 'deg', '')
-    call print_fixed_field('Plate 2 angle', cfg%plate2_twist_deg, 'deg', '')
-    call print_fixed_field('Plate 2 angle', cfg%plate2_twist_rad(), 'rad', '')
+
+    if (cfg%magnetism_enabled()) then
+      call print_fixed_field('Mu fluid', cfg%effective_mu_fluid(), '', '')
+      call print_fixed_field('Mu plate1', cfg%effective_mu_plate1(), '', '')
+      call print_fixed_field('Mu plate2', cfg%effective_mu_plate2(), '', '')
+    else
+      call print_field('Mu mode', 'disabled: all media use mu = 1', '')
+    end if
+
+    select case (trim(cfg%physics_model))
+    case ('twisted_plates')
+      if (allocated(cfg%dielectric_table)) call print_field('Dielectric', trim(cfg%dielectric_table), '')
+      call print_fixed_field('Plate1 deg', cfg%plate1_twist_deg, 'deg', '')
+      call print_fixed_field('Plate2 deg', cfg%plate2_twist_deg, 'deg', '')
+      call print_fixed_field('Plate1 rad', cfg%plate1_twist_rad(), 'rad', '')
+      call print_fixed_field('Plate2 rad', cfg%plate2_twist_rad(), 'rad', '')
+      call print_fixed_field('Delta phi', cfg%plate2_twist_deg - cfg%plate1_twist_deg, 'deg', '')
+      if (present(data)) then
+        if (data%nfreq > 0) call print_integer_field('Freq samples', data%nfreq, '')
+        if (data%skipped_nonpositive > 0) then
+          call print_integer_field('Skipped rows', data%skipped_nonpositive, '')
+          call print_field('Note', 'The n = 0 Matsubara contribution is not regularized in this version.', '')
+        end if
+      end if
+    case ('drude_plasma')
+      call print_field('Dissipation', trim(cfg%dissipation_model), '')
+      call print_fixed_field('Fluid eps', cfg%background_epsilon, '', '')
+      call print_scientific_field('Plate1 wp', cfg%plate1_plasma_freq_rad_s, 'rad/s', '')
+      call print_scientific_field('Plate2 wp', cfg%plate2_plasma_freq_rad_s, 'rad/s', '')
+      call print_scientific_field('Plate1 gamma', cfg%plate1_relaxation_rad_s, 'rad/s', '')
+      call print_scientific_field('Plate2 gamma', cfg%plate2_relaxation_rad_s, 'rad/s', '')
+      call print_integer_field('Matsubara N', cfg%matsubara_terms, '')
+      call print_field('Note', 'The zero-frequency TE term follows the selected Drude or plasma prescription.', '')
+    end select
+
     call print_scientific_field('Free energy', res%free_energy_j_m2, 'J/m^2', '')
     call print_scientific_field('Pressure', res%force_n_m2, 'N/m^2', '')
     call print_scientific_field('Torque', res%torque_j_m2_rad, 'J/m^2/rad', '')
     call print_scientific_field('Torque', res%torque_j_m2_rad * pi / 180.0_dp, 'J/m^2/deg', '')
-    call print_integer_field('Freq samples', data%nfreq, '')
-    if (data%skipped_nonpositive > 0) then
-      call print_integer_field('Skipped rows', data%skipped_nonpositive, '')
-      call print_field('Note', 'The n = 0 Matsubara contribution is not regularized in this version.', '')
-    end if
     call print_rule('=', '')
-  end subroutine print_results
+  end subroutine print_casimir_results
 
   subroutine print_scientific_field(label, value, unit_text, tone)
     character(len=*), intent(in) :: label
@@ -132,7 +147,6 @@ contains
     character(len=*), intent(in) :: label
     character(len=*), intent(in) :: value
     character(len=*), intent(in) :: tone
-
     integer, parameter :: chunk_width = 58
     character(len=:), allocatable :: text
     integer :: start
@@ -222,15 +236,6 @@ contains
     end select
   end function color_code
 
-
-  logical function env_is_present(name)
-    character(len=*), intent(in) :: name
-    integer :: status
-
-    call get_environment_variable(name, status=status)
-    env_is_present = (status == 0)
-  end function env_is_present
-
   function lowercase(text) result(lower)
     character(len=*), intent(in) :: text
     character(len=len(text)) :: lower
@@ -247,4 +252,4 @@ contains
     end do
   end function lowercase
 
-end program casimir_cli
+end module casimir_base_messages_casimir

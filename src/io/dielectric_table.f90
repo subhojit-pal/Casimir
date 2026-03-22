@@ -1,5 +1,5 @@
-module dielectric_table
-  use constants, only : dp
+module casimir_io_dielectric_table
+  use casimir_core_constants, only : dp
   implicit none
   private
 
@@ -84,4 +84,4 @@ contains
     is_data_line = len_trim(trimmed) > 0 .and. trimmed(1:1) /= "#"
   end function is_data_line
 
-end module dielectric_table
+end module casimir_io_dielectric_table

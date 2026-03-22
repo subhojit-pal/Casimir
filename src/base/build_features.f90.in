@@ -1,0 +1,13 @@
+module casimir_base_build_features
+  implicit none
+  private
+
+  logical, parameter, public :: casimir_use_openmp = @CASIMIR_USE_OPENMP_BOOL@
+  logical, parameter, public :: casimir_use_blas = @CASIMIR_USE_BLAS_BOOL@
+  logical, parameter, public :: casimir_use_lapack = @CASIMIR_USE_LAPACK_BOOL@
+  logical, parameter, public :: casimir_use_fftw = @CASIMIR_USE_FFTW_BOOL@
+  logical, parameter, public :: casimir_use_mpi = @CASIMIR_USE_MPI_BOOL@
+
+  character(len=*), parameter, public :: casimir_feature_summary = &
+    'OpenMP=@CASIMIR_OPENMP_STATUS@ | BLAS=@CASIMIR_BLAS_STATUS@ | LAPACK=@CASIMIR_LAPACK_STATUS@ | FFTW=@CASIMIR_FFTW_STATUS@ | MPI=@CASIMIR_MPI_STATUS@'
+end module casimir_base_build_features

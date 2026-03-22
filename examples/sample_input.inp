@@ -1,7 +1,10 @@
-# Octopus-style input for the Casimir anisotropic-plate solver
+# Octopus-style input for the twisted anisotropic-plate model
 
+PhysicsModel = "twisted_plates"
+MagneticResponse = "disabled"
 DielectricTable = "sample_dielectrics.dat"
 TemperatureK = 300.0
+EnergyDirectory = "Energy"
 SeparationM = 8.0e-9
 Plate1TwistDeg = 0.0
 Plate2TwistDeg = 30.0
